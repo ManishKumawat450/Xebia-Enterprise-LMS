@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useLMS } from "../context/LMSContext";
 import { toast } from "../components/Toast";
-import { CourseService } from "../services/api";
+import { CourseService, AllocationService } from "../services/api";
 import {
   Plus,
   Edit,
@@ -65,6 +65,9 @@ export const BatchManagement = () => {
   // Admin-created courses for dropdown
   const [adminCourses, setAdminCourses] = useState([]);
 
+  // Batches allocated to this trainer
+  const [allocatedBatchIds, setAllocatedBatchIds] = useState([]);
+
   // Unique courses for filter
   const uniqueCourses = useMemo(() => {
     const courses = batches.map((b) => b.course).filter(Boolean);
@@ -83,6 +86,19 @@ export const BatchManagement = () => {
     };
     fetchCourses();
   }, []);
+
+  // Fetch trainer allocations on mount
+  useEffect(() => {
+    if (currentUser?.id) {
+      AllocationService.getTrainerAllocations(currentUser.id)
+        .then((allocations) => {
+          if (Array.isArray(allocations)) {
+            setAllocatedBatchIds(allocations.map((a) => a.batchId));
+          }
+        })
+        .catch((err) => console.error("Failed to load trainer allocations:", err));
+    }
+  }, [currentUser]);
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -111,9 +127,11 @@ export const BatchManagement = () => {
   const filteredBatches = useMemo(() => {
     let result = batches;
 
-    // Only show batches created by the current trainer
+    // Only show batches created by or allocated to the current trainer
     if (currentUser?.id) {
-      result = result.filter((b) => b.createdBy === currentUser.id);
+      result = result.filter(
+        (b) => b.createdBy === currentUser.id || allocatedBatchIds.includes(b.id)
+      );
     }
 
     // Search
